@@ -1,0 +1,223 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Engrenagens Helicoidais e Cônicas — modelagem paramétrica e STEP</title>
+  <link rel="stylesheet" href="css/app.css" />
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.187.0/examples/jsm/"
+      }
+    }
+  </script>
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <div class="logo" aria-hidden="true">⚙</div>
+      <div>
+        <h1>Engrenagens Helicoidais e Cônicas</h1>
+        <p id="subtitle">Par cilíndrico externo · eixos paralelos (0°) · exportação STEP sólida</p>
+      </div>
+    </div>
+    <span id="status-badge" class="badge">—</span>
+  </header>
+
+  <div class="layout">
+    <!-- ============================ PAINEL DE PARÂMETROS ============================ -->
+    <aside class="panel" id="panel">
+      <form id="form" autocomplete="off" onsubmit="return false">
+        <section class="card">
+          <h2>Tipo de par</h2>
+          <div class="seg type-seg" role="radiogroup">
+            <label><input type="radio" name="type" value="helical" data-field="type" /> Helicoidal · eixos paralelos (0°)</label>
+            <label><input type="radio" name="type" value="bevel" data-field="type" /> Cônica reta · eixos a 90°</label>
+          </div>
+        </section>
+
+        <section class="card">
+          <h2>Parâmetros do engrenamento <small>(comuns às duas)</small></h2>
+          <div class="grid2">
+            <label><span class="only-helical">Módulo normal mₙ (mm)</span><span class="only-bevel">Módulo externo m (mm)</span>
+              <input type="number" step="any" data-field="mn" />
+            </label>
+            <label><span class="only-helical">Ângulo de pressão αₙ (°)</span><span class="only-bevel">Ângulo de pressão α (°)</span>
+              <input type="number" step="any" data-field="alphaNDeg" />
+            </label>
+            <label class="only-helical">Ângulo de hélice β (°)
+              <input type="number" step="any" data-field="betaDeg" />
+            </label>
+            <label>Folga normal jₙ (mm)
+              <input type="number" step="any" data-field="jn" title="Folga entre flancos (backlash). 0 = engrenamento sem folga teórico." />
+            </label>
+          </div>
+          <p class="hint only-helical">Para eixos paralelos externos as duas engrenagens precisam ter o mesmo mₙ, αₙ e β, com sentidos de hélice opostos. Por isso esses valores são definidos uma vez só.</p>
+          <p class="hint only-bevel">Cônicas retas de evolvente esférica, eixos concorrentes a 90°, ápices dos cones coincidentes. O módulo é medido na extremidade externa (calcanhar). A largura b é comum às duas (recomendado b ≤ Re/3).</p>
+        </section>
+
+        <section class="card only-helical">
+          <h2>Distância entre centros</h2>
+          <div class="seg" role="radiogroup">
+            <label><input type="radio" name="cdMode" value="auto" data-field="cdMode" /> Calculada</label>
+            <label><input type="radio" name="cdMode" value="manual" data-field="cdMode" /> Manual</label>
+          </div>
+          <label id="cd-manual-row">Distância a (mm)
+            <input type="number" step="any" data-field="cdManual" />
+          </label>
+          <p class="hint" id="cd-hint"></p>
+        </section>
+
+        <section class="card gear g1">
+          <h2><span class="dot"></span>Engrenagem 1 <small>principal</small></h2>
+          <div class="grid2">
+            <label>Definir por
+              <select data-field="g1.zMode">
+                <option value="z">nº de dentes</option>
+                <option value="da">diâm. externo</option>
+              </select>
+            </label>
+            <label class="zrow">Número de dentes z₁
+              <input type="number" step="1" data-field="g1.z" />
+            </label>
+            <label class="darow">Diâm. externo desejado (mm)
+              <input type="number" step="any" data-field="g1.daTarget" />
+            </label>
+            <label class="only-helical">Sentido da hélice
+              <select data-field="hand1">
+                <option value="R">direita</option>
+                <option value="L">esquerda</option>
+              </select>
+            </label>
+            <label class="only-helical">Deslocamento de perfil x₁
+              <input type="number" step="any" data-field="g1.x" />
+            </label>
+            <label><span class="only-helical">Largura b₁ (mm)</span><span class="only-bevel">Largura do dente b (mm, comum)</span>
+              <input type="number" step="any" data-field="g1.width" />
+            </label>
+            <label>Diâmetro do furo (mm)
+              <input type="number" step="any" data-field="g1.bore" />
+            </label>
+            <label class="only-bevel">Comprimento do cubo (mm, 0 = sem)
+              <input type="number" step="any" data-field="g1.hubLength" />
+            </label>
+            <label class="only-bevel">Diâmetro do cubo (mm)
+              <input type="number" step="any" data-field="g1.hubDiameter" />
+            </label>
+          </div>
+          <p class="derived" id="g1-derived"></p>
+        </section>
+
+        <section class="card gear g2">
+          <h2><span class="dot"></span>Engrenagem 2 <small>secundária</small></h2>
+          <div class="grid2">
+            <label>Definir por
+              <select data-field="g2.zMode">
+                <option value="z">nº de dentes</option>
+                <option value="da">diâm. externo</option>
+              </select>
+            </label>
+            <label class="zrow">Número de dentes z₂
+              <input type="number" step="1" data-field="g2.z" />
+            </label>
+            <label class="darow">Diâm. externo desejado (mm)
+              <input type="number" step="any" data-field="g2.daTarget" />
+            </label>
+            <label class="only-helical">Sentido da hélice
+              <input type="text" id="hand2" disabled title="Sempre oposto ao da Engrenagem 1" />
+            </label>
+            <label><span class="only-helical">Deslocamento de perfil x₂</span><span class="only-bevel">Deslocamento x₂ (x₁ = −x₂)</span>
+              <input type="number" step="any" data-field="g2.x" />
+            </label>
+            <label class="only-helical">Largura b₂ (mm)
+              <input type="number" step="any" data-field="g2.width" />
+            </label>
+            <label>Diâmetro do furo (mm)
+              <input type="number" step="any" data-field="g2.bore" />
+            </label>
+            <label class="only-bevel">Comprimento do cubo (mm, 0 = sem)
+              <input type="number" step="any" data-field="g2.hubLength" />
+            </label>
+            <label class="only-bevel">Diâmetro do cubo (mm)
+              <input type="number" step="any" data-field="g2.hubDiameter" />
+            </label>
+          </div>
+          <p class="derived" id="g2-derived"></p>
+          <p class="hint only-helical">mₙ, αₙ e β são os mesmos da Engrenagem 1 (exigência do engrenamento).</p>
+          <p class="hint only-bevel">Em cônicas o deslocamento é complementar (x₁ = −x₂); use x₂ positivo no pinhão para evitar rebaixamento.</p>
+        </section>
+
+        <div class="row-buttons">
+          <button type="button" id="btn-defaults" class="ghost">Restaurar padrão</button>
+        </div>
+      </form>
+    </aside>
+
+    <!-- ============================ VISUALIZAÇÃO 3D ============================ -->
+    <main class="viewport-wrap">
+      <div id="viewport" class="viewport"></div>
+      <div id="invalid-overlay" class="overlay hidden">
+        <div>
+          <strong>Geometria não gerada</strong>
+          <p>Os parâmetros atuais não formam um par viável. Veja os erros no painel de resultados.</p>
+        </div>
+      </div>
+
+      <div class="toolbar top-left">
+        <div class="seg small" id="vis-group">
+          <button type="button" data-vis="both" class="active">Conjunto</button>
+          <button type="button" data-vis="g1">Eng. 1</button>
+          <button type="button" data-vis="g2">Eng. 2</button>
+        </div>
+        <button type="button" id="btn-fit" class="ghost small" title="Enquadrar">⤢ Enquadrar</button>
+      </div>
+
+      <div class="toolbar bottom">
+        <div class="sim">
+          <button type="button" id="btn-play" class="small">⏸ Pausar</button>
+          <button type="button" id="btn-reset" class="ghost small">↺ Reiniciar</button>
+          <label class="speed">Velocidade Eng. 1
+            <input type="range" id="speed" min="-60" max="60" step="1" value="10" />
+            <output id="speed-out">10 rpm</output>
+          </label>
+          <span id="speed2" class="muted"></span>
+        </div>
+        <div class="export">
+          <span class="export-label">⬇ Exportar STEP</span>
+          <button type="button" data-export="g1" class="small" title="Baixar a Engrenagem 1 como sólido STEP">Engrenagem 1</button>
+          <button type="button" data-export="g2" class="small" title="Baixar a Engrenagem 2 como sólido STEP">Engrenagem 2</button>
+          <button type="button" data-export="pair" class="small primary" title="Baixar o conjunto montado como STEP">Conjunto montado</button>
+        </div>
+        <div id="export-status" class="export-status js-export-status muted"></div>
+      </div>
+    </main>
+
+    <!-- ============================ RESULTADOS ============================ -->
+    <aside class="results" id="results">
+      <section class="card export-card">
+        <h2>⬇ Exportar STEP <small>(sólidos para CAD, em mm)</small></h2>
+        <div class="export-buttons">
+          <button type="button" data-export="g1">Engrenagem 1 (.step)</button>
+          <button type="button" data-export="g2">Engrenagem 2 (.step)</button>
+          <button type="button" data-export="pair" class="primary">Conjunto montado (.step)</button>
+        </div>
+        <div class="export-status js-export-status muted"></div>
+        <p class="hint">Abre no Fusion 360, SolidWorks, FreeCAD etc. Fica desativado enquanto houver erro nos parâmetros.</p>
+      </section>
+
+      <section class="card">
+        <h2>Verificações</h2>
+        <div id="messages"></div>
+      </section>
+      <section class="card">
+        <h2>Parâmetros calculados</h2>
+        <div id="table"></div>
+      </section>
+    </aside>
+  </div>
+
+  <script type="module" src="src/main.js"></script>
+</body>
+</html>

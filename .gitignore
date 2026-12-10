@@ -1,0 +1,7 @@
+# arquivos gerados pelos testes e exportações locais
+tests/output/
+*.step
+*.stp
+# código de referência de terceiros (não faz parte do app)
+site exemplo/
+__pycache__/

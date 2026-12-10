@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8" />
+  <title>Testes — Engrenagens Helicoidais</title>
+  <style>
+    body { font: 14px/1.5 system-ui, sans-serif; margin: 24px; background: #0f172a; color: #e2e8f0; }
+    h1 { font-size: 18px; } h2 { font-size: 15px; margin-top: 20px; color: #93c5fd; }
+    .pass { color: #86efac; } .fail { color: #fca5a5; font-weight: 600; }
+    #summary { margin-top: 16px; font-weight: 700; }
+    label { color: #cbd5e1; }
+  </style>
+</head>
+<body>
+  <h1>Testes automáticos</h1>
+  <label><input type="checkbox" id="cad" checked /> incluir testes CAD (OCCT, ~20–60 s na primeira vez)</label>
+  <div id="out"></div>
+  <div id="summary">executando…</div>
+  <script type="module">
+    import { run } from './harness.js';
+    const out = document.getElementById('out');
+    const summary = document.getElementById('summary');
+    const params = new URLSearchParams(location.search);
+    const withCad = params.get('cad') !== '0';
+    document.getElementById('cad').checked = withCad;
+    document.getElementById('cad').onchange = (e) => { location.search = e.target.checked ? '' : '?cad=0'; };
+    let total = { pass: 0, fail: 0 };
+    const add = (r) => { total.pass += r.pass; total.fail += r.fail; };
+    try {
+      await import('./math.test.js');
+      await import('./bevel.test.js');
+      add(await run(out, 'Cálculos e perfil (src/math), helicoidais e cônicas'));
+      if (withCad) {
+        await import('./cad.test.js');
+        add(await run(out, 'Sólidos OCCT e STEP (src/cad)'));
+      }
+    } catch (e) {
+      total.fail++;
+      out.insertAdjacentHTML('beforeend', `<div class="fail">Erro ao carregar testes: ${e.message}</div>`);
+      console.error(e);
+    }
+    summary.textContent = `${total.pass} passaram, ${total.fail} falharam`;
+    summary.className = total.fail ? 'fail' : 'pass';
+    window.__TEST_RESULT__ = total;
+  </script>
+</body>
+</html>
